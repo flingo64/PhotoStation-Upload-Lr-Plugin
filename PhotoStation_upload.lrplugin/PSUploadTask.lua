@@ -735,153 +735,6 @@ local function checkMoved(publishedCollection, exportContext, exportParams)
 end
 
 --------------------------------------------------------------------------------
--- movePhotos(publishedCollection, exportContext, exportParams)
--- move unpublished photos within the Photo Server to the current target album, if they were moved locally
--- photos that are already in the target album are counted as moved.
--- photos not yet published will stay unpublished
--- return:
--- 		nPhotos		- # of photos in collection
---		nProcessed 	- # of photos checked
---		nMoved		- # of photos moved
-local function movePhotos(publishedCollection, exportContext, exportParams)
-	local exportSession = exportContext.exportSession
-	local nPhotos = exportSession:countRenditions()
-	local nProcessed = 0
-	local nMoved = 0
-
-	-- Set progress title.
-	local progressScope =
-			LrProgressScope(
-				{
-					LOC( "$$$/PSUpload/Progress/Move=Moving ^1 photos", nPhotos ),
-					renderPortion = 1 / nPhotos,
-				}
-			)
-
-
-	local dirsCreated = {}
-	local albumsForCheckEmpty
-	local skipPhoto = false 	-- continue flag
-
-	for _, rendition in exportContext:renditions{ stopIfCanceled = true } do
-		local publishedPhotoId = rendition.publishedPhotoId		-- only required for publishing
-		local newPublishedPhotoId = nil
-
-		-- Wait for next photo to render.
-		local success, pathOrMessage = rendition:waitForRender()
-
-		-- Check for cancellation again after photo has been rendered.
-		if progressScope:isCanceled() then break end
-
-		if success then
-			writeLogfile(3,"--------------------------------------------------------------------\n")
-			writeLogfile(3, "MovePhotos: next photo: " .. pathOrMessage .. "\n")
-
-			local srcPhoto = rendition.photo
-			local srcPath = srcPhoto:getRawMetadata("path")
-			local srcFilename = PSLrUtilities.leafName(srcPath)
-			local renderedFilename = PSLrUtilities.leafName( pathOrMessage )
-			local renderedExtension = PSLrUtilities.extension(renderedFilename)
-			local dstRoot
-			local dstDir
-			local dstFilename
-
-			progressScope:setCaption(LrPathUtils.leafName(srcPath))
-
-			nProcessed = nProcessed + 1
-			skipPhoto = false
-
-			if not publishedPhotoId then
-				writeLogfile(2, string.format('MovePhotos: Skipping "%s", was not yet published.\n', srcPhoto:getFormattedMetadata("fileName")))
-				skipPhoto = true
-			else
-    			-- evaluate and sanitize dstRoot:
-    			dstRoot = PSLrUtilities.evaluatePlaceholderString(exportParams.dstRoot, srcPhoto, 'path', publishedCollection)
-
-    			-- file renaming:
-    			--	if not Photo StatLr renaming then use srcFilename
-    			if exportParams.renameDstFile then
-    				dstFilename = PSLrUtilities.evaluatePlaceholderString(exportParams.dstFilename, srcPhoto, 'filename', publishedCollection)
-    			else
-    				dstFilename = srcFilename
-    			end
-       			dstFilename = 	PSLrUtilities.replaceExtension(dstFilename, renderedExtension)
-
-    			-- check if dstRoot or dstFilename contains missing required metadata ('?') (which means: skip photo)
-    			skipPhoto = iif(string.find(dstRoot, '?', 1, true) or string.find(dstFilename, '?', 1, true), true, false)
-				if skipPhoto then
-					writeLogfile(2, string.format("MovePhotos: Skipping '%s' due to invalid target album '%s' or remote filename '%s'\n",
-											srcPhoto:getFormattedMetadata("fileName"), dstRoot, dstFilename))
-    			end
-			end
-
-			if not skipPhoto then
-				-- generate a unique remote id for later modifications or deletions and for reference for metadata upload for videos
-				-- use the relative destination pathname, so we are able to identify moved pictures
-	    		local localPath, newPublishedPhotoId = PSLrUtilities.getPublishPath(srcPhoto, dstFilename, exportParams, dstRoot)
-
-				writeLogfile(3, string.format("Old publishedPhotoId: '%s', New publishedPhotoId: '%s'\n",
-				 								ifnil(publishedPhotoId, '<Nil>'), newPublishedPhotoId))
-
-				-- if photo was renamed locally ...
-				if PSLrUtilities.leafName(publishedPhotoId) ~= PSLrUtilities.leafName(newPublishedPhotoId) then
-						writeLogfile(1, 'MovePhotos: Cannot move renamed photo from "' .. publishedPhotoId .. '" to "' .. newPublishedPhotoId .. '"!\n')
-						skipPhoto = true
-
-				-- if photo was moved locally ...
-				elseif publishedPhotoId ~= newPublishedPhotoId then
-					-- move photo within Photo Server
-					local dstDir
-
-     				-- check if target Album (dstRoot) should be created
-    				if exportParams.createDstRoot and dstRoot ~= ''
-    				and	not exportParams.photoServer:createTree('./' .. dstRoot,  ".", "", dirsCreated) then
-						writeLogfile(1, 'MovePhotos: Cannot create album to move remote photo from "' .. publishedPhotoId .. '" to "' .. newPublishedPhotoId .. '"!\n')
-						skipPhoto = true
-    				elseif not exportParams.copyTree then
-    					if not dstRoot or dstRoot == '' then
-    						dstDir = '/'
-    					else
-    						dstDir = dstRoot
-    					end
-    				else
-    					dstDir = exportParams.photoServer:createTree(PSLrUtilities.parent(srcPath), exportParams.srcRoot, dstRoot,
-    										dirsCreated)
-    				end
-
-					if not dstDir
-					or not exportParams.photoServer:movePhoto(publishedPhotoId, dstDir, srcPhoto:getRawMetadata('isVideo')) then
-						writeLogfile(1, "MovePhotos: Move photo from '" .. publishedPhotoId .. "' to '" .. newPublishedPhotoId .. "' failed!\n")
-						skipPhoto = true
-					else
-						writeLogfile(2, "MovePhotos: Move photo from '" .. publishedPhotoId .. "' to '" .. newPublishedPhotoId .. "' done.\n")
-						albumsForCheckEmpty = PSUtilities.noteFolder(albumsForCheckEmpty, publishedPhotoId)
-					end
-				else
-						writeLogfile(2, "MovePhotos: No need to move photo '"  .. newPublishedPhotoId .. "'\n")
-				end
-				if not skipPhoto then
-					ackRendition(rendition, newPublishedPhotoId, publishedCollection.localIdentifier)
-					nMoved = nMoved + 1
-				end
-			end
-			LrFileUtils.delete( pathOrMessage )
-			progressScope:setPortionComplete(nProcessed, nPhotos)
-		end
-	end
-
-	if albumsForCheckEmpty then
-		-- give PhotoServer some time to recover
-		LrTasks.sleep(5)
-		PSUtilities.deleteAllEmptyFolders(exportParams, albumsForCheckEmpty)
-	end
-
-	progressScope:done()
-
-	return nPhotos, nProcessed, nMoved
-end
-
---------------------------------------------------------------------------------
 -- PSUploadTask.updateExportSettings(exportParams)
 -- This plug-in defined callback function is called at the beginning
 -- of each export and publish session before the rendition objects are generated.
@@ -917,6 +770,7 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 	local nProcessed = 0
 	local nNotCopied = 0 	-- Publish / CheckExisting: num of pics not copied
 	local nNeedCopy = 0 	-- Publish / CheckExisting: num of pics that need to be copied
+	local nMoved = 0 		-- Publish / MovePhotos: num of pics that were moved	
 	local timeUsed
 	local timePerPic, picPerSec
 	local publishMode
@@ -986,18 +840,6 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 		closeLogfile()
 		closeSession(exportParams)
 		return
-	elseif publishMode == "MovePhotos" then
-		local nMoved
-
-		nPhotos, nProcessed, nMoved = movePhotos(publishedCollection, exportContext, exportParams)
-		timeUsed = 	LrDate.currentTime() - startTime
-		picPerSec = nProcessed / timeUsed
-		message = LOC ("$$$/PSUpload/FinalMsg/Move=Processed ^1 of ^2 pics in ^3 seconds (^4 pics/sec). ^5 pics moved.\n",
-										nProcessed, nPhotos, string.format("%.1f", timeUsed + 0.5), string.format("%.1f", picPerSec), nMoved)
-		showFinalMessage("Photo StatLr: " .. publishMode .. " done", message, "info")
-		closeLogfile()
-		closeSession(exportParams)
-		return
 	end
 
 	-- Set progress title.
@@ -1049,7 +891,7 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 			local srcPath 			= srcPhoto:getRawMetadata("path")
 
 			writeLogfile(3,"--------------------------------------------------------------------\n")
-			writeLogfile(3, string.format("Next photo: %s\n\t\t\t\t(%s)\n", srcPath, pathOrMessage))
+			writeLogfile(3, string.format("%s: next photo: %s\n\t\t\t\t(%s)\n", publishMode, srcPath, pathOrMessage))
 
 			local srcFilename 		= PSLrUtilities.leafName(srcPath)
 			local renderedFilename 	= PSLrUtilities.leafName(pathOrMessage)
@@ -1083,60 +925,67 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 			end
    			dstFilename = 	PSLrUtilities.replaceExtension(dstFilename, renderedExtension)
 
-			-- check if dstRoot or dstFilename contains missing required metadata ('?') (which means: skip photo)
-   			skipPhoto = iif(string.find(dstRoot, '?', 1, true) or string.find(dstFilename, '?', 1, true), true, false)
-
 			writeLogfile(4, string.format("  sanitized dstRoot: '%s', dstFilename '%s'\n", dstRoot, dstFilename))
 
-			local localPath, newPublishedPhotoId
-
-			if skipPhoto then
+			-- check if dstRoot or dstFilename contains missing required metadata ('?') (which means: skip photo)
+			if string.find(dstRoot, '?', 1, true) or string.find(dstFilename, '?', 1, true) then
 				writeLogfile(2, string.format("%s: Skipping '%s' due to invalid target album '%s' or remote filename '%s'\n",
 										publishMode, srcPhoto:getFormattedMetadata("fileName"), dstRoot, dstFilename))
 
 				table.insert( failures, srcPath )
 				rendition:uploadFailed("Invalid target album")
-			else
-				-- generate a unique remote id for later modifications or deletions and for reference for metadata upload for videos
-				-- use the relative destination pathname, so we are able to identify moved pictures
-	    		localPath, newPublishedPhotoId = PSLrUtilities.getPublishPath(srcPhoto, dstFilename, exportParams, dstRoot)
-
-				if newPublishedPhotoId == '' then
-					writeLogfile(1, string.format("%s: Cannot mirror '%s' relative to '%s'!\n",
-											publishMode, srcPath, exportParams.srcRoot))
-					table.insert( failures, srcPath )
-					rendition:uploadFailed("Cannot generate remote path")
-					skipPhoto = true
-				else
-					writeLogfile(3, string.format("Old publishedPhotoId: '%s', New publishedPhotoId: '%s'\n",
-													ifnil(publishedPhotoId, '<Nil>'), newPublishedPhotoId))
-					-- if photo was moved ...
-					if ifnil(publishedPhotoId, newPublishedPhotoId) ~= newPublishedPhotoId then
-						-- remove photo at old location
-						if publishMode == 'Publish' then
-							if not exportParams.photoServer:deletePhoto(publishedPhotoId, srcPhoto:getRawMetadata('isVideo')) then
-								writeLogfile(1, 'Cannot delete remote photo at old path: ' .. publishedPhotoId .. ', check Photo Server permissions!\n')
-								table.insert( failures, srcPath )
-								rendition:uploadFailed("Removal of photo at old taget failed")
-								skipPhoto = true
-							else
-								-- note old remote album as possibly empty
-								albumsForCheckEmpty = PSUtilities.noteFolder(albumsForCheckEmpty, publishedPhotoId)
-							end
-						elseif publishMode == 'Metadata' then
-							writeLogfile(1, "Metadata Upload for '" .. publishedPhotoId .. "' - failed, photo must be uploaded to '" .. newPublishedPhotoId .."' at first!\n")
-							table.insert( failures, srcPath )
-							rendition:uploadFailed("Metadata Upload failed, photo not yet uploaded")
-							skipPhoto = true
-						elseif publishMode == 'CheckExisting' then
-							writeLogfile(2, 'CheckExisting: Would delete remote photo at old path: ' .. publishedPhotoId .. '\n')
-						end
-					end
-					publishedPhotoId = newPublishedPhotoId
-					dstFilename = PSLrUtilities.leafName(publishedPhotoId)
-				end
+				skipPhoto = true
 			end
 
+			-- generate a unique remote id for later modifications or deletions and for reference for metadata upload for videos
+			-- use the relative destination pathname, so we are able to identify moved pictures
+			local localPath, newPublishedPhotoId = PSLrUtilities.getPublishPath(srcPhoto, dstFilename, exportParams, dstRoot)
+
+			-- Check if newPublishedPhotoId is empty, which indicates an error in generating the remote path due to mismatch in mirror base path
+			if newPublishedPhotoId == '' then
+				writeLogfile(1, string.format("%s: Cannot mirror '%s' relative to '%s'!\n",
+										publishMode, srcPath, exportParams.srcRoot))
+				table.insert( failures, srcPath )
+				rendition:uploadFailed("Cannot generate remote path")
+				skipPhoto = true
+			end
+
+			writeLogfile(3, string.format("Old publishedPhotoId: '%s', New publishedPhotoId: '%s'\n",
+											ifnil(publishedPhotoId, '<Nil>'), newPublishedPhotoId))
+	
+			-- Handle old published photo
+			if not skipPhoto then
+				if publishMode == 'MovePhotos' and not publishedPhotoId then
+					writeLogfile(2, string.format('MovePhotos: Skipping "%s", was not yet published.\n', srcPhoto:getFormattedMetadata("fileName")))
+					skipPhoto = true
+
+				-- otherwise if photo was moved ...
+				elseif ifnil(publishedPhotoId, newPublishedPhotoId) ~= newPublishedPhotoId then
+					-- remove photo at old location
+					if publishMode == 'Publish' then
+						if not exportParams.photoServer:deletePhoto(publishedPhotoId, srcPhoto:getRawMetadata('isVideo')) then
+							writeLogfile(1, 'Cannot delete remote photo at old path: ' .. publishedPhotoId .. ', check Photo Server permissions!\n')
+							table.insert( failures, srcPath )
+							rendition:uploadFailed("Removal of photo at old taget failed")
+							skipPhoto = true
+						else
+							-- note old remote album as possibly empty
+							albumsForCheckEmpty = PSUtilities.noteFolder(albumsForCheckEmpty, publishedPhotoId)
+						end
+					elseif publishMode == 'Metadata' then
+						writeLogfile(1, "Metadata Upload for '" .. publishedPhotoId .. "' - failed, photo must be uploaded to '" .. newPublishedPhotoId .."' at first!\n")
+						table.insert( failures, srcPath )
+						rendition:uploadFailed("Metadata Upload failed, photo not yet uploaded")
+						skipPhoto = true
+					elseif publishMode == 'CheckExisting' then
+						writeLogfile(2, 'CheckExisting: Would delete remote photo at old path: ' .. publishedPhotoId .. '\n')
+					end
+				end
+				publishedPhotoId = newPublishedPhotoId
+				dstFilename = PSLrUtilities.leafName(publishedPhotoId)
+			end
+
+			-- Handle new published photo
 			if skipPhoto then
 				-- continue w/ next photo
 				skipPhoto = false
@@ -1155,6 +1004,47 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 					rendition:uploadFailed("Check existing photo failed")
 					writeLogfile(2, string.format("CheckExisting: Upload required for '%s' to '%s' (%s)\n",
 												srcPhoto:getRawMetadata('path'), newPublishedPhotoId, exportParams.photoServer.getErrorMsg(errorCode)))
+				end
+			elseif publishMode == 'MovePhotos' then
+				if PSLrUtilities.leafName(publishedPhotoId) ~= PSLrUtilities.leafName(newPublishedPhotoId) then
+						writeLogfile(1, 'MovePhotos: Cannot move renamed photo from "' .. publishedPhotoId .. '" to "' .. newPublishedPhotoId .. '"!\n')
+						skipPhoto = true
+
+				-- if photo was moved locally ...
+				elseif publishedPhotoId ~= newPublishedPhotoId then
+					-- move photo within Photo Server
+					local dstDir
+
+     				-- check if target Album (dstRoot) should be created
+    				if exportParams.createDstRoot and dstRoot ~= ''
+    				and	not exportParams.photoServer:createTree('./' .. dstRoot,  ".", "", dirsCreated) then
+						writeLogfile(1, 'MovePhotos: Cannot create album to move remote photo from "' .. publishedPhotoId .. '" to "' .. newPublishedPhotoId .. '"!\n')
+						skipPhoto = true
+    				elseif not exportParams.copyTree then
+    					if not dstRoot or dstRoot == '' then
+    						dstDir = '/'
+    					else
+    						dstDir = dstRoot
+    					end
+    				else
+    					dstDir = exportParams.photoServer:createTree(PSLrUtilities.parent(srcPath), exportParams.srcRoot, dstRoot,
+    										dirsCreated)
+    				end
+
+					if not dstDir
+					or not exportParams.photoServer:movePhoto(publishedPhotoId, dstDir, srcPhoto:getRawMetadata('isVideo')) then
+						writeLogfile(1, "MovePhotos: Move photo from '" .. publishedPhotoId .. "' to '" .. newPublishedPhotoId .. "' failed!\n")
+						skipPhoto = true
+					else
+						writeLogfile(2, "MovePhotos: Move photo from '" .. publishedPhotoId .. "' to '" .. newPublishedPhotoId .. "' done.\n")
+						albumsForCheckEmpty = PSUtilities.noteFolder(albumsForCheckEmpty, publishedPhotoId)
+					end
+				else
+						writeLogfile(2, "MovePhotos: No need to move photo '"  .. newPublishedPhotoId .. "'\n")
+				end
+				if not skipPhoto then
+					ackRendition(rendition, newPublishedPhotoId, publishedCollection.localIdentifier)
+					nMoved = nMoved + 1
 				end
 			elseif string.find('Export,Publish,Metadata', publishMode, 1, true) then
 
@@ -1275,6 +1165,9 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 		elseif publishMode == 'Metadata' then
 			message = LOC ("$$$/PSUpload/FinalMsg/Metadata=Uploaded metadata for ^1 of ^2 files in ^3 seconds (^4 secs/pic).",
 											nProcessed, nPhotos, string.format("%.1f", timeUsed + 0.5), string.format("%.1f", timePerPic))
+		elseif publishMode == 'MovePhotos' then
+			message = LOC ("$$$/PSUpload/FinalMsg/Move=Processed ^1 of ^2 pics in ^3 seconds (^4 pics/sec). ^5 pics moved.\n",
+											nProcessed, nPhotos, string.format("%.1f", timeUsed + 0.5), string.format("%.1f", picPerSec), nMoved)
 		else
 			message = LOC ("$$$/PSUpload/FinalMsg/Upload=Uploaded ^1 of ^2 files in ^3 seconds (^4 secs/pic).",
 											nProcessed, nPhotos, string.format("%.1f", timeUsed + 0.5), string.format("%.1f", timePerPic))
