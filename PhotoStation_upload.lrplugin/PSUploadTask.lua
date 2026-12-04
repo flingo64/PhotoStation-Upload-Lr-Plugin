@@ -675,9 +675,8 @@ local function checkMoved(publishedCollection, exportContext, exportParams)
 	local progressScope =
 			LrProgressScope(
 				{
-						title = nPhotos > 1
-							and LOC( "$$$/PSUpload/Progress/CheckMoved=Checking ^1 photos", nPhotos )
-							or LOC "$$$/PSUpload/Progress/CheckMoved/One=Checking one photo",
+						
+						LOC( "$$$/PSUpload/Progress/CheckMoved=Checking ^1 photos", nPhotos ),
 						renderPortion = 1 / nPhotos,
 				}
 			)
@@ -755,10 +754,8 @@ local function movePhotos(publishedCollection, exportContext, exportParams)
 	local progressScope =
 			LrProgressScope(
 				{
-						title = nPhotos > 1
-							and LOC( "$$$/PSUpload/Progress/Move=Moving ^1 photos", nPhotos )
-							or LOC "$$$/PSUpload/Progress/Move/One=Moving one photo",
-						renderPortion = 1 / nPhotos,
+					LOC( "$$$/PSUpload/Progress/Move=Moving ^1 photos", nPhotos ),
+					renderPortion = 1 / nPhotos,
 				}
 			)
 
@@ -1007,12 +1004,21 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 	-- Set progress title.
 	nPhotos = exportSession:countRenditions()
 
+	-- set progress title according to publish mode
+	local progressTitle
+	if publishMode == 'CheckExisting' then
+		progressTitle = LOC( "$$$/PSUpload/Progress/CheckExisting=Checking ^1 photos for existence on Photo Server", nPhotos )
+	elseif publishMode == 'Metadata' then
+		progressTitle = LOC( "$$$/PSUpload/Progress/Metadata=Uploading metadata for ^1 photos to Photo Server", nPhotos )
+	else
+		-- Publish or Export: upload photos
+		progressTitle = LOC( "$$$/PSUpload/Progress/Upload=Uploading ^1 photos to Photo Server", nPhotos )
+	end
+
 	local progressScope =
 			LrProgressScope(
 				{
-					title = nPhotos > 1
-							and LOC( "$$$/PSUpload/Progress/Upload=Uploading ^1 photos to Photo Server", nPhotos )
-							or LOC "$$$/PSUpload/Progress/Upload/One=Uploading one photo to Photo Server",
+					title = progressTitle
 				}
 			)
 
