@@ -1004,7 +1004,7 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 							   or LOC "$$$/PSUpload/Progress/Upload/One=Uploading one photo to Photo Server",
 					}
 
-	writeLogfile(2, "--------------------------------------------------------------------\n")
+	writeLogfile(2, "====================================================================\n")
 
 
 	-- if is Publish process and publish mode is 'CheckExisting' or Metadata ...
@@ -1035,11 +1035,12 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 		if progressScope:isCanceled() then break end
 
 		if success then
-			writeLogfile(3,"--------------------------------------------------------------------\n")
-			writeLogfile(3, "Next photo: " .. pathOrMessage .. "\n")
-
 			local srcPhoto 			= rendition.photo
 			local srcPath 			= srcPhoto:getRawMetadata("path")
+
+			writeLogfile(3,"--------------------------------------------------------------------\n")
+			writeLogfile(3, string.format("Next photo: %s\n\t\t\t\t(%s)\n", srcPath, pathOrMessage))
+
 			local srcFilename 		= PSLrUtilities.leafName(srcPath)
 			local renderedFilename 	= PSLrUtilities.leafName(pathOrMessage)
 			local renderedExtension = PSLrUtilities.extension(renderedFilename)
@@ -1231,7 +1232,7 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 	-- delete all empty album: albums may be emptied through photos being moved to another target album
 	PSUtilities.deleteAllEmptyFolders(exportParams, albumsForCheckEmpty)
 
-	writeLogfile(2,"--------------------------------------------------------------------\n")
+	writeLogfile(2,"====================================================================\n")
 	closeSession(exportParams)
 
 	timeUsed = 	LrDate.currentTime() - startTime

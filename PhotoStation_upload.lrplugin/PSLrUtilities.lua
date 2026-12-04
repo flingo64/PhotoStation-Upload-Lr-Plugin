@@ -260,7 +260,7 @@ function PSLrUtilities.getPublishPath(srcPhoto, dstFilename, exportParams, dstRo
 		if not vcSuffix or vcSuffix == '' then vcSuffix = string.sub(srcPhoto:getRawMetadata('uuid'), -3) end
 
 		localRenderedPath = PSLrUtilities.addExtension(PSLrUtilities.removeExtension(localRenderedPath) .. '-' .. vcSuffix,	renderedExtension)
-		writeLogfile(3, 'isVirtualCopy: new localRenderedPath is: ' .. localRenderedPath .. '"\n')
+		writeLogfile(4, 'isVirtualCopy: new localRenderedPath is: ' .. localRenderedPath .. '"\n')
 	end
 
 	-- if original and rendered photo extensions are different and 'RAW+JPG to same album' is set, ...
@@ -268,7 +268,7 @@ function PSLrUtilities.getPublishPath(srcPhoto, dstFilename, exportParams, dstRo
 		-- then append original extension to photoname (e.g. '_rw2.jpg')
 		localRenderedPath = PSLrUtilities.addExtension(
 								PSLrUtilities.removeExtension(localRenderedPath) .. '_' .. srcPhotoExtension, renderedExtension)
-		writeLogfile(3, 'different extentions and RAW+JPG set: new localRenderedPath is: ' .. localRenderedPath .. '"\n')
+		writeLogfile(4, 'different extentions and RAW+JPG set: new localRenderedPath is: ' .. localRenderedPath .. '"\n')
 	end
 
 	if exportParams.copyTree then
@@ -278,8 +278,8 @@ function PSLrUtilities.getPublishPath(srcPhoto, dstFilename, exportParams, dstRo
 		localRelativePath =	PSLrUtilities.leafName(localRenderedPath)
 	end
 	remoteAbsPath = iif(dstRoot ~= '', dstRoot .. '/' .. localRelativePath, localRelativePath)
-	writeLogfile(3, string.format("getPublishPath('%s', %s, %s, '%s')\n    returns '%s', '%s'\n",
-					srcPhoto:getRawMetadata('path'), renderedExtension, iif(exportParams.copyTree, 'Tree', 'Flat'), dstRoot,
+	writeLogfile(3, string.format("getPublishPath(photoPath='%s', renderedExtension='%s', copyMode='%s', dstRoot='%s')\n\t\t\t\t    returns localRelativePath='%s', remoteAbsPath='%s'\n",
+					srcPhotoPath, renderedExtension, iif(exportParams.copyTree, 'Tree', 'Flat'), dstRoot,
 					localRelativePath, remoteAbsPath))
 	return localRelativePath, remoteAbsPath
 end
@@ -363,7 +363,7 @@ end
 function PSLrUtilities.evaluatePlaceholderString(path, srcPhoto, type, publishedCollection)
 	local pathOrig = path
 
-	writeLogfile(3, string.format("evaluatePlaceholderString(photo '%s', path '%s', type '%s')\n", srcPhoto:getFormattedMetadata('fileName'), ifnil(pathOrig, '<Nil>'), type))
+	writeLogfile(4, string.format("evaluatePlaceholderString(photo='%s', path='%s', type='%s')\n", srcPhoto:getFormattedMetadata('fileName'), ifnil(pathOrig, '<Nil>'), type))
 
 	if (not path or not string.find(path, "{", 1, true)) then
 		return iif(type ~= 'tag', normalizeDirname(path), path)
@@ -371,7 +371,7 @@ function PSLrUtilities.evaluatePlaceholderString(path, srcPhoto, type, published
 
 	if 	type == 'filename'
 	and (string.find(path, "/", 1, true) or string.find(path, "\\", 1, true)) then
-		writeLogfile(3, string.format("evaluatePlaceholderString: filename %s must not contain / or \\ \n", path))
+		writeLogfile(3, string.format("evaluatePlaceholderString: filename '%s' must not contain / or \\ \n", path))
 		return '?'
 	end
 
@@ -387,7 +387,7 @@ function PSLrUtilities.evaluatePlaceholderString(path, srcPhoto, type, published
 				end
 				local dateString = LrDate.timeToUserFormat(ifnil(srcPhotoDate, 0), dateFormat, false)
 
-				writeLogfile(3, string.format("evaluatePlaceholderString: date format '%s' --> '%s'\n", ifnil(dateFormat, '<Nil>'), ifnil(dateString, '<Nil>')))
+				writeLogfile(4, string.format("evaluatePlaceholderString: date format '%s' --> '%s'\n", ifnil(dateFormat, '<Nil>'), ifnil(dateString, '<Nil>')))
 				return iif(ifnil(dateString, '') ~= '',  dateString, ifnil(dataDefault, ''))
 			end);
 	end
@@ -421,7 +421,7 @@ function PSLrUtilities.evaluatePlaceholderString(path, srcPhoto, type, published
     					metadataStringExtracted = mkLegalFilename(metadataStringExtracted)
     				end
     			end
-    			writeLogfile(3, string.format("evaluatePlaceholderString: LrFM:%s = '%s', pattern='%s' --> '%s'\n", ifnil(metadataName, '<Nil>'), ifnil(metadataString, '<Nil>'), ifnil(metadataPattern, '<Nil>'), metadataStringExtracted))
+    			writeLogfile(4, string.format("evaluatePlaceholderString: LrFM:%s='%s', pattern='%s' --> '%s'\n", ifnil(metadataName, '<Nil>'), ifnil(metadataString, '<Nil>'), ifnil(metadataPattern, '<Nil>'), metadataStringExtracted))
     			return metadataStringExtracted
     		end);
 	end
@@ -455,7 +455,7 @@ function PSLrUtilities.evaluatePlaceholderString(path, srcPhoto, type, published
     					metadataStringExtracted = mkLegalFilename(metadataStringExtracted)
     				end
     			end
-    			writeLogfile(3, string.format("evaluatePlaceholderString: LrRM:%s = '%s', pattern='%s' --> '%s'\n", ifnil(metadataName, '<Nil>'), ifnil(metadataString, '<Nil>'), ifnil(metadataPattern, '<Nil>'), metadataStringExtracted))
+    			writeLogfile(4, string.format("evaluatePlaceholderString: LrRM:%s='%s', pattern='%s' --> '%s'\n", ifnil(metadataName, '<Nil>'), ifnil(metadataString, '<Nil>'), ifnil(metadataPattern, '<Nil>'), metadataStringExtracted))
     			return metadataStringExtracted
     		end);
 	end
@@ -491,7 +491,7 @@ function PSLrUtilities.evaluatePlaceholderString(path, srcPhoto, type, published
     					pathLevelExtracted = mkLegalFilename(pathLevelExtracted)
     				end
     			end
-    			writeLogfile(3, string.format("evaluatePlaceholderString: {Path %d}('%s') = '%s', pattern '%s' --> '%s'\n", pathLevel, srcPhotoPath, ifnil(pathLevelString, '<Nil>'), ifnil(pathPattern, '<Nil>'), pathLevelExtracted))
+    			writeLogfile(4, string.format("evaluatePlaceholderString: {Path %d}('%s')='%s', pattern='%s' --> '%s'\n", pathLevel, srcPhotoPath, ifnil(pathLevelString, '<Nil>'), ifnil(pathPattern, '<Nil>'), pathLevelExtracted))
     			return pathLevelExtracted
     		end);
 	end
@@ -516,7 +516,7 @@ function PSLrUtilities.evaluatePlaceholderString(path, srcPhoto, type, published
 			end
 
 			if not collectionPath or not collectionPath[1] then
-				writeLogfile(4, string.format("evaluatePlaceholderString:  '%s': no collections  --> '' \n", ifnil(contCollParam, '<Nil>')))
+				writeLogfile(3, string.format("substituteCollectionNameOrPath:  '%s': no collections  --> '' \n", ifnil(contCollParam, '<Nil>')))
 				return ifnil(dataDefault,'')
 			end
 
@@ -572,7 +572,7 @@ function PSLrUtilities.evaluatePlaceholderString(path, srcPhoto, type, published
 	if type ~= 'tag' then
 		path = normalizeDirname(path)
 	end
-	writeLogfile(3, string.format("evaluatePlaceholderString(photo '%s', path '%s', type '%s') --> '%s' \n", srcPhoto:getFormattedMetadata('fileName'), ifnil(pathOrig, '<Nil>'), type, path))
+	writeLogfile(3, string.format("evaluatePlaceholderString(photo='%s', path='%s', type='%s') --> '%s' \n", srcPhoto:getFormattedMetadata('fileName'), ifnil(pathOrig, '<Nil>'), type, path))
 
 	return path
 end
