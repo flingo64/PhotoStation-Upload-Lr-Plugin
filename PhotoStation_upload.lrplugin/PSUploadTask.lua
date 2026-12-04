@@ -1091,32 +1091,40 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 				-- use the relative destination pathname, so we are able to identify moved pictures
 	    		localPath, newPublishedPhotoId = PSLrUtilities.getPublishPath(srcPhoto, dstFilename, exportParams, dstRoot)
 
-				writeLogfile(3, string.format("Old publishedPhotoId: '%s', New publishedPhotoId: '%s'\n",
-				 								ifnil(publishedPhotoId, '<Nil>'), newPublishedPhotoId))
-				-- if photo was moved ...
-				if ifnil(publishedPhotoId, newPublishedPhotoId) ~= newPublishedPhotoId then
-					-- remove photo at old location
-					if publishMode == 'Publish' then
-						if not exportParams.photoServer:deletePhoto(publishedPhotoId, srcPhoto:getRawMetadata('isVideo')) then
-							writeLogfile(1, 'Cannot delete remote photo at old path: ' .. publishedPhotoId .. ', check Photo Server permissions!\n')
+				if newPublishedPhotoId == '' then
+					writeLogfile(1, string.format("%s: Cannot mirror '%s' relative to '%s'!\n",
+											publishMode, srcPath, exportParams.srcRoot))
+					table.insert( failures, srcPath )
+					rendition:uploadFailed("Cannot generate remote path")
+					skipPhoto = true
+				else
+					writeLogfile(3, string.format("Old publishedPhotoId: '%s', New publishedPhotoId: '%s'\n",
+													ifnil(publishedPhotoId, '<Nil>'), newPublishedPhotoId))
+					-- if photo was moved ...
+					if ifnil(publishedPhotoId, newPublishedPhotoId) ~= newPublishedPhotoId then
+						-- remove photo at old location
+						if publishMode == 'Publish' then
+							if not exportParams.photoServer:deletePhoto(publishedPhotoId, srcPhoto:getRawMetadata('isVideo')) then
+								writeLogfile(1, 'Cannot delete remote photo at old path: ' .. publishedPhotoId .. ', check Photo Server permissions!\n')
+								table.insert( failures, srcPath )
+								rendition:uploadFailed("Removal of photo at old taget failed")
+								skipPhoto = true
+							else
+								-- note old remote album as possibly empty
+								albumsForCheckEmpty = PSUtilities.noteFolder(albumsForCheckEmpty, publishedPhotoId)
+							end
+						elseif publishMode == 'Metadata' then
+							writeLogfile(1, "Metadata Upload for '" .. publishedPhotoId .. "' - failed, photo must be uploaded to '" .. newPublishedPhotoId .."' at first!\n")
 							table.insert( failures, srcPath )
-							rendition:uploadFailed("Removal of photo at old taget failed")
+							rendition:uploadFailed("Metadata Upload failed, photo not yet uploaded")
 							skipPhoto = true
-						else
-							-- note old remote album as possibly empty
-							albumsForCheckEmpty = PSUtilities.noteFolder(albumsForCheckEmpty, publishedPhotoId)
+						elseif publishMode == 'CheckExisting' then
+							writeLogfile(2, 'CheckExisting: Would delete remote photo at old path: ' .. publishedPhotoId .. '\n')
 						end
-					elseif publishMode == 'Metadata' then
-						writeLogfile(1, "Metadata Upload for '" .. publishedPhotoId .. "' - failed, photo must be uploaded to '" .. newPublishedPhotoId .."' at first!\n")
-    					table.insert( failures, srcPath )
-						rendition:uploadFailed("Metadata Upload failed, photo not yet uploaded")
-						skipPhoto = true
-					elseif publishMode == 'CheckExisting' then
-						writeLogfile(2, 'CheckExisting: Would delete remote photo at old path: ' .. publishedPhotoId .. '\n')
 					end
+					publishedPhotoId = newPublishedPhotoId
+					dstFilename = PSLrUtilities.leafName(publishedPhotoId)
 				end
-				publishedPhotoId = newPublishedPhotoId
-				dstFilename = PSLrUtilities.leafName(publishedPhotoId)
 			end
 
 			if skipPhoto then

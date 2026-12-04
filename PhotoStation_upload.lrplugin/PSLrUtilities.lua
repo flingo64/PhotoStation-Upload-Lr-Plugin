@@ -272,6 +272,13 @@ function PSLrUtilities.getPublishPath(srcPhoto, dstFilename, exportParams, dstRo
 	end
 
 	if exportParams.copyTree then
+		-- check if srcPhotoPath is under srcRoot, otherwise we cannot generate a relative path
+		if string.find(srcPhotoPath, exportParams.srcRoot, 1, true) ~= 1 then
+			writeLogfile(3, string.format("getPublishPath(photoPath='%s', renderedExtension='%s', copyMode='%s', dstRoot='%s')\n\t\t\t\t    ERROR: srcPhotoPath '%s' is not under srcRoot '%s'\n",
+					srcPhotoPath, renderedExtension, iif(exportParams.copyTree, 'Tree', 'Flat'), dstRoot,
+					srcPhotoPath, exportParams.srcRoot))
+			return '', ''
+		end
 		localRelativePath =	string.gsub(PSLrUtilities.makeRelative(localRenderedPath, exportParams.srcRoot), "\\", "/")
 		-- localRelativePath =	string.gsub(LrPathUtils.makeRelative(localRenderedPath, exportParams.srcRoot), "\\", "/")
 	else
