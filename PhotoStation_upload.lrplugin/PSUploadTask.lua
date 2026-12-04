@@ -958,34 +958,38 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 	
 			-- Handle old published photo
 			if not skipPhoto then
-				if publishMode == 'MovePhotos' and not publishedPhotoId then
-					writeLogfile(2, string.format('MovePhotos: Skipping "%s", was not yet published.\n', srcPhoto:getFormattedMetadata("fileName")))
-					skipPhoto = true
-
-				-- otherwise if photo was moved ...
-				elseif ifnil(publishedPhotoId, newPublishedPhotoId) ~= newPublishedPhotoId then
-					-- remove photo at old location
-					if publishMode == 'Publish' then
-						if not exportParams.photoServer:deletePhoto(publishedPhotoId, srcPhoto:getRawMetadata('isVideo')) then
-							writeLogfile(1, 'Cannot delete remote photo at old path: ' .. publishedPhotoId .. ', check Photo Server permissions!\n')
-							table.insert( failures, srcPath )
-							rendition:uploadFailed(publishMode .. ": removal of photo at old target failed")
-							skipPhoto = true
-						else
-							-- note old remote album as possibly empty
-							albumsForCheckEmpty = PSUtilities.noteFolder(albumsForCheckEmpty, publishedPhotoId)
-						end
-					elseif publishMode == 'Metadata' then
-						writeLogfile(1, "Metadata Upload for '" .. publishedPhotoId .. "' - failed, photo must be uploaded to '" .. newPublishedPhotoId .."' at first!\n")
-						table.insert( failures, srcPath )
-						rendition:uploadFailed(publishMode .. ": metadata upload failed, photo not yet uploaded")
+				if publishMode == 'MovePhotos' then
+					if not publishedPhotoId then
+						writeLogfile(2, string.format('MovePhotos: Skipping "%s", was not yet published.\n', srcPhoto:getFormattedMetadata("fileName")))
 						skipPhoto = true
-					elseif publishMode == 'CheckExisting' then
-						writeLogfile(2, 'CheckExisting: Would delete remote photo at old path: ' .. publishedPhotoId .. '\n')
 					end
+
+				elseif string.find('Publish,Metadata,CheckExisting', publishMode, 1, true) then
+					-- if photo was moved ...
+					if ifnil(publishedPhotoId, newPublishedPhotoId) ~= newPublishedPhotoId then
+						-- remove photo at old location
+						if publishMode == 'Publish' then
+							if not exportParams.photoServer:deletePhoto(publishedPhotoId, srcPhoto:getRawMetadata('isVideo')) then
+								writeLogfile(1, 'Cannot delete remote photo at old path: ' .. publishedPhotoId .. ', check Photo Server permissions!\n')
+								table.insert( failures, srcPath )
+								rendition:uploadFailed(publishMode .. ": removal of photo at old target failed")
+								skipPhoto = true
+							else
+								-- note old remote album as possibly empty
+								albumsForCheckEmpty = PSUtilities.noteFolder(albumsForCheckEmpty, publishedPhotoId)
+							end
+						elseif publishMode == 'Metadata' then
+							writeLogfile(1, "Metadata Upload for '" .. publishedPhotoId .. "' - failed, photo must be uploaded to '" .. newPublishedPhotoId .."' at first!\n")
+							table.insert( failures, srcPath )
+							rendition:uploadFailed(publishMode .. ": metadata upload failed, photo not yet uploaded")
+							skipPhoto = true
+						elseif publishMode == 'CheckExisting' then
+							writeLogfile(2, 'CheckExisting: Would delete remote photo at old path: ' .. publishedPhotoId .. '\n')
+						end
+					end
+					publishedPhotoId = newPublishedPhotoId
+					dstFilename = PSLrUtilities.leafName(publishedPhotoId)
 				end
-				publishedPhotoId = newPublishedPhotoId
-				dstFilename = PSLrUtilities.leafName(publishedPhotoId)
 			end
 
 			-- Handle new published photo
@@ -1147,7 +1151,12 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 	if #sharedAlbumUpdates > 0 then PSSharedAlbumMgmt.updateSharedAlbums(functionContext, sharedAlbumUpdates, sharedPhotoUpdates, exportParams) end
 
 	-- delete all empty album: albums may be emptied through photos being moved to another target album
-	PSUtilities.deleteAllEmptyFolders(exportParams, albumsForCheckEmpty)
+	if albumsForCheckEmpty then
+		-- give PhotoServer some time to update folder lists
+		LrTasks.sleep(3)
+	
+		PSUtilities.deleteAllEmptyFolders(exportParams, albumsForCheckEmpty)
+	end
 
 	writeLogfile(2,"====================================================================\n")
 	closeSession(exportParams)
