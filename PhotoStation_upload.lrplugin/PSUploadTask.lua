@@ -756,10 +756,6 @@ local function movePhotos(publishedCollection, exportContext, exportParams)
 						renderPortion = 1 / nPhotos,
 					}
 
-	-- remove all photos from rendering process to speed up the process
-	for _, rendition in exportSession:renditions() do
-		rendition:skipRender()
-	end
 
 	local dirsCreated = {}
 	local albumsForCheckEmpty
@@ -949,6 +945,14 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 	publishMode = exportParams.publishMode
 	writeLogfile(2, "processRenderedPhotos(mode: " .. publishMode .. ").\n")
 
+	-- if this is a Publish (not Export) process and publish mode does not require photo rendering, 
+	-- then skip the rendering process to speed up the process
+	if string.find('Convert,CheckMoved,MovePhotos,CheckExisting,Metadata', publishMode, 1, true) then
+		for i, rendition in exportSession:renditions() do
+			rendition:skipRender()
+		end
+	end
+
 	local startTime = LrDate.currentTime()
 
 	if publishMode == "Convert" then
@@ -1007,13 +1011,6 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 	writeLogfile(2, "====================================================================\n")
 
 
-	-- if is Publish process and publish mode is 'CheckExisting' or Metadata ...
-	if string.find('CheckExisting,Metadata', publishMode, 1, true) then
-		-- remove all photos from rendering process to speed up the process
-		for i, rendition in exportSession:renditions() do
-			rendition:skipRender()
-		end
-	end
 	-- Iterate through photo renditions.
 	local failures 					= {}
 	local dirsCreated 				= {}
