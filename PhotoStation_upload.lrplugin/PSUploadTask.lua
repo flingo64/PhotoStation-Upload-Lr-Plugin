@@ -672,12 +672,15 @@ local function checkMoved(publishedCollection, exportContext, exportParams)
 	local nMoved = 0
 
 	-- Set progress title.
-	local progressScope = exportContext:configureProgress {
+	local progressScope =
+			LrProgressScope(
+				{
 						title = nPhotos > 1
 							and LOC( "$$$/PSUpload/Progress/CheckMoved=Checking ^1 photos", nPhotos )
 							or LOC "$$$/PSUpload/Progress/CheckMoved/One=Checking one photo",
 						renderPortion = 1 / nPhotos,
-					}
+				}
+			)
 
 	for i = 1, nPhotos do
 		if progressScope:isCanceled() then break end
@@ -749,12 +752,15 @@ local function movePhotos(publishedCollection, exportContext, exportParams)
 	local nMoved = 0
 
 	-- Set progress title.
-	local progressScope = exportContext:configureProgress {
+	local progressScope =
+			LrProgressScope(
+				{
 						title = nPhotos > 1
 							and LOC( "$$$/PSUpload/Progress/Move=Moving ^1 photos", nPhotos )
 							or LOC "$$$/PSUpload/Progress/Move/One=Moving one photo",
 						renderPortion = 1 / nPhotos,
-					}
+				}
+			)
 
 
 	local dirsCreated = {}
@@ -864,7 +870,7 @@ local function movePhotos(publishedCollection, exportContext, exportParams)
 				end
 			end
 			LrFileUtils.delete( pathOrMessage )
-	-- 		progressScope:setPortionComplete(nProcessed, nPhotos)
+			progressScope:setPortionComplete(nProcessed, nPhotos)
 		end
 	end
 
@@ -874,7 +880,7 @@ local function movePhotos(publishedCollection, exportContext, exportParams)
 		PSUtilities.deleteAllEmptyFolders(exportParams, albumsForCheckEmpty)
 	end
 
--- 	progressScope:done()
+	progressScope:done()
 
 	return nPhotos, nProcessed, nMoved
 end
@@ -902,7 +908,6 @@ end
 -- PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 -- The export callback called from Lr when the export starts
 function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
---	writeLogfile(2, "processRenderedPhotos: starting...\n" )
 	-- Make a local reference to the export parameters.
 	local exportSession = exportContext.exportSession
 	local exportParams = exportContext.propertyTable
@@ -920,7 +925,7 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 	local timePerPic, picPerSec
 	local publishMode
 
-	writeLogfile(2, "processRenderedPhotos starting\n" )
+	writeLogfile(3, "processRenderedPhotos starting...\n" )
 
 	-- check if this rendition process is an export or a publish
 	local publishedCollection = exportContext.publishedCollection
@@ -1002,11 +1007,14 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 	-- Set progress title.
 	nPhotos = exportSession:countRenditions()
 
-	local progressScope = exportContext:configureProgress {
-						title = nPhotos > 1
-							   and LOC( "$$$/PSUpload/Progress/Upload=Uploading ^1 photos to Photo Server", nPhotos )
-							   or LOC "$$$/PSUpload/Progress/Upload/One=Uploading one photo to Photo Server",
-					}
+	local progressScope =
+			LrProgressScope(
+				{
+					title = nPhotos > 1
+							and LOC( "$$$/PSUpload/Progress/Upload=Uploading ^1 photos to Photo Server", nPhotos )
+							or LOC "$$$/PSUpload/Progress/Upload/One=Uploading one photo to Photo Server",
+				}
+			)
 
 	writeLogfile(2, "====================================================================\n")
 
@@ -1227,8 +1235,11 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 			end
 
 			LrFileUtils.delete( pathOrMessage )
+			progressScope:setPortionComplete(nProcessed, nPhotos)
 		end
 	end
+
+	progressScope:done()
 
 	-- deferred metadata upload
 	if #deferredMetadataUploads > 0 then batchUploadMetadata(functionContext, deferredMetadataUploads, exportParams, failures) end
