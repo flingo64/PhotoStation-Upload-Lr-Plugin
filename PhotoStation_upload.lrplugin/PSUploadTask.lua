@@ -611,7 +611,7 @@ local function batchUploadMetadata(functionContext, deferredMetadataUploads, exp
 
 	writeLogfile(3, string.format("batchUploadMetadata: %d photos\n", nPhotos))
 	local progressScope = LrProgressScope(
-								{ 	title = LOC( "$$$/PSUpload/Progress/UploadVideoMeta2=Uploading metadata for ^1 photos/videos", nPhotos),
+								{ 	title = LOC( "$$$/PSUpload/Progress/UploadVideoMeta2=Updating metadata of ^1 videos on Photo Server", nPhotos),
 							 		functionContext = functionContext
 							 	})
 	while #deferredMetadataUploads > 0 do
@@ -642,7 +642,7 @@ local function batchUploadMetadata(functionContext, deferredMetadataUploads, exp
 			(publishedCollectionId and not ackRendition(rendition, dstFilename, publishedCollectionId)))
 		then
 			table.insert(failures, srcPhoto:getRawMetadata("path"))
-			photoInfo.rendition:uploadFailed("Metadata Upload failed")
+			photoInfo.rendition:uploadFailed(exportParams.publishMode .. ": video metadata upload failed")
 			writeLogfile(1, string.format("batchUploadMetadata('%s') failed!!!\n", dstFilename))
 		else
 			writeLogfile(3, string.format("batchUploadMetadata('%s') done.\n", dstFilename))
@@ -847,10 +847,13 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 
 	-- set progress title according to publish mode
 	local progressTitle
-	if publishMode == 'CheckExisting' then
+	
+	if publishMode == 'MovePhotos' then
+		progressTitle = LOC( "$$$/PSUpload/Progress/Move=Moving ^1 photos on Photo Server", nPhotos )
+	elseif publishMode == 'CheckExisting' then
 		progressTitle = LOC( "$$$/PSUpload/Progress/CheckExisting=Checking ^1 photos for existence on Photo Server", nPhotos )
 	elseif publishMode == 'Metadata' then
-		progressTitle = LOC( "$$$/PSUpload/Progress/Metadata=Uploading metadata for ^1 photos to Photo Server", nPhotos )
+		progressTitle = LOC( "$$$/PSUpload/Progress/Metadata=Updating metadata of ^1 photos on Photo Server", nPhotos )
 	else
 		-- Publish or Export: upload photos
 		progressTitle = LOC( "$$$/PSUpload/Progress/Upload=Uploading ^1 photos to Photo Server", nPhotos )
@@ -933,7 +936,7 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 										publishMode, srcPhoto:getFormattedMetadata("fileName"), dstRoot, dstFilename))
 
 				table.insert( failures, srcPath )
-				rendition:uploadFailed("Invalid target album")
+				rendition:uploadFailed(publishMode .. ": invalid target album")
 				skipPhoto = true
 			end
 
@@ -946,7 +949,7 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 				writeLogfile(1, string.format("%s: Cannot mirror '%s' relative to '%s'!\n",
 										publishMode, srcPath, exportParams.srcRoot))
 				table.insert( failures, srcPath )
-				rendition:uploadFailed("Cannot generate remote path")
+				rendition:uploadFailed(publishMode .. ": cannot generate remote path")
 				skipPhoto = true
 			end
 
@@ -966,7 +969,7 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 						if not exportParams.photoServer:deletePhoto(publishedPhotoId, srcPhoto:getRawMetadata('isVideo')) then
 							writeLogfile(1, 'Cannot delete remote photo at old path: ' .. publishedPhotoId .. ', check Photo Server permissions!\n')
 							table.insert( failures, srcPath )
-							rendition:uploadFailed("Removal of photo at old taget failed")
+							rendition:uploadFailed(publishMode .. ": removal of photo at old target failed")
 							skipPhoto = true
 						else
 							-- note old remote album as possibly empty
@@ -975,7 +978,7 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 					elseif publishMode == 'Metadata' then
 						writeLogfile(1, "Metadata Upload for '" .. publishedPhotoId .. "' - failed, photo must be uploaded to '" .. newPublishedPhotoId .."' at first!\n")
 						table.insert( failures, srcPath )
-						rendition:uploadFailed("Metadata Upload failed, photo not yet uploaded")
+						rendition:uploadFailed(publishMode .. ": metadata upload failed, photo not yet uploaded")
 						skipPhoto = true
 					elseif publishMode == 'CheckExisting' then
 						writeLogfile(2, 'CheckExisting: Would delete remote photo at old path: ' .. publishedPhotoId .. '\n')
@@ -1001,7 +1004,7 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 				else -- error
 					nNeedCopy = nNeedCopy + 1
 					table.insert( failures, srcPath )
-					rendition:uploadFailed("Photo does not exist on Photo Server")
+					rendition:uploadFailed(publishMode .. ": photo does not exist on Photo Server")
 					writeLogfile(2, string.format("CheckExisting: Upload required for '%s' to '%s' (%s)\n",
 												srcPhoto:getRawMetadata('path'), newPublishedPhotoId, exportParams.photoServer.getErrorMsg(errorCode)))
 				end
@@ -1044,7 +1047,7 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 				end
 				if skipPhoto then
     				table.insert( failures, srcPath )
-					rendition:uploadFailed("Move photo failed")
+					rendition:uploadFailed(publishMode .. ": move photo failed")
 				else
 					ackRendition(rendition, newPublishedPhotoId, publishedCollection.localIdentifier)
 					nMoved = nMoved + 1
@@ -1059,7 +1062,7 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
     				if exportParams.createDstRoot and dstRoot ~= '' and
     					not exportParams.photoServer:createTree('./' .. dstRoot,  ".", "", dirsCreated) then
     					table.insert( failures, srcPath )
-						rendition:uploadFailed("Target album creation failed")
+						rendition:uploadFailed(publishMode .. ": target album creation failed")
     					break
     				end
 
@@ -1078,7 +1081,7 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 
     				if not dstDir then
     					table.insert( failures, srcPath )
-						rendition:uploadFailed("Target album missing")
+						rendition:uploadFailed(publishMode .. ": target album missing")
     					break
     				end
 				end

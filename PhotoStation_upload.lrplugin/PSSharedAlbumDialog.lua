@@ -1054,7 +1054,7 @@ function PSSharedAlbumDialog.showDialog(f, propertyTable, context)
 		{
 			title 		= LOC "$$$/PSUpload/SharedAlbumDialog/Title=Manage Shared Albums",
 			contents 	= dialogContents,
-			actionVerb 	=  LOC "$$$/PSUpload/SharedAlbumDialog/Button/ApplyPS=Apply changes to Lr and PhotoServer (online)",
+			actionVerb 	=  LOC "$$$/PSUpload/SharedAlbumDialog/Button/ApplyPS=Apply changes to Lr and Photo Server (online)",
 			actionBinding = {
 				enabled = {
 					bind_to_object 	= propertyTable,
