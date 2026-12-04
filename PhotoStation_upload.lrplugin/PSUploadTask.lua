@@ -1001,7 +1001,7 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 				else -- error
 					nNeedCopy = nNeedCopy + 1
 					table.insert( failures, srcPath )
-					rendition:uploadFailed("Check existing photo failed")
+					rendition:uploadFailed("Photo does not exist on Photo Server")
 					writeLogfile(2, string.format("CheckExisting: Upload required for '%s' to '%s' (%s)\n",
 												srcPhoto:getRawMetadata('path'), newPublishedPhotoId, exportParams.photoServer.getErrorMsg(errorCode)))
 				end
@@ -1042,7 +1042,10 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 				else
 						writeLogfile(2, "MovePhotos: No need to move photo '"  .. newPublishedPhotoId .. "'\n")
 				end
-				if not skipPhoto then
+				if skipPhoto then
+    				table.insert( failures, srcPath )
+					rendition:uploadFailed("Move photo failed")
+				else
 					ackRendition(rendition, newPublishedPhotoId, publishedCollection.localIdentifier)
 					nMoved = nMoved + 1
 				end
@@ -1114,7 +1117,7 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 				then
 					if string.find('Export,Publish', publishMode, 1, true) then	writeLogfile(1, "Upload of '" .. srcPhoto:getRawMetadata('path') .. "' to '" .. PSLrUtilities.child(dstDir, dstFilename) .. "' failed!\n") end
 					table.insert( failures, srcPath )
-					rendition:uploadFailed("Upload failed")
+					rendition:uploadFailed(publishMode .. ": upload failed")
 				else
 					if publishedCollection then
 						PSSharedAlbumMgmt.noteSharedAlbumUpdates(sharedAlbumUpdates, sharedPhotoUpdates, srcPhoto, publishedPhotoId, publishedCollection.localIdentifier, exportParams, publishedCollection:getService():getName())
