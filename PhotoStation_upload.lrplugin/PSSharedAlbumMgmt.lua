@@ -223,7 +223,7 @@ function PSSharedAlbumMgmt.getPhotoPluginMetaLinkedSharedAlbums(srcPhoto)
 	if ifnil(sharedAlbumPluginMetadata, '') ~= '' then
 		sharedAlbumsPS = split(sharedAlbumPluginMetadata, '/')
 	end
-	writeLogfile(3, string.format("getPhotoPluginMetaLinkedSharedAlbums(%s): Shared Albums plugin metadata: '%s'\n",
+	writeLogfile(3, string.format("getPhotoPluginMetaLinkedSharedAlbums('%s') --> Shared Albums plugin metadata: '%s'\n",
 									srcPhoto:getRawMetadata('path'), ifnil(sharedAlbumPluginMetadata, '')))
 	return sharedAlbumsPS
 end
