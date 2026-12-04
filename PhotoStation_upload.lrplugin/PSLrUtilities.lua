@@ -240,8 +240,8 @@ end
 -- function getPublishPath(srcPhoto, dstFilename, exportParams, dstRoot)
 -- 	return relative local path of the srcPhoto and destination path of the rendered photo: remotePath = dstRoot + (localpath - srcRoot),
 --	returns:
--- 		localRelativePath 	- relative local path as unix-path
--- 		remoteAbsPath 		- absolute remote path as unix-path
+-- 		localRelativePath 	- relative local path as unix-path or '' on error
+-- 		remoteAbsPath 		- absolute remote path as unix-path or '' on error
 function PSLrUtilities.getPublishPath(srcPhoto, dstFilename, exportParams, dstRoot)
 	local srcPhotoPath 			= srcPhoto:getRawMetadata('path')
 	local srcPhotoDir 			= PSLrUtilities.parent(srcPhotoPath)

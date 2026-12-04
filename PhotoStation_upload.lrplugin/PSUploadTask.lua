@@ -709,11 +709,10 @@ local function checkMoved(publishedCollection, exportContext, exportParams)
     		nMoved = nMoved + 1
     	else
     		local localPath, remotePath = PSLrUtilities.getPublishPath(srcPhoto, PSLrUtilities.leafName(publishedPath), exportParams, dstRoot)
-    		writeLogfile(3, "CheckMoved(" .. tostring(i) .. ", s= "  .. srcPath  .. ", r =" .. remotePath .. ", lastRemote= " .. publishedPath .. ", edited= " .. tostring(edited) .. ")\n")
+    		writeLogfile(3, string.format("CheckMoved(src='%s', remote= '%s', lastRemote= '%s', edited= '%s')...\n", srcPath, remotePath, publishedPath, tostring(edited)))
     		-- ignore leafname: might be different due to renaming options
     		if PSLrUtilities.parent(remotePath) ~= PSLrUtilities.parent(publishedPath) then
-    			writeLogfile(2, "CheckMoved(" .. localPath .. "): Must be moved at target from " .. publishedPath ..
-    							" to " .. remotePath .. ", edited= " .. tostring(edited) .. "\n")
+    			writeLogfile(2, string.format("CheckMoved(%s): Must be moved at target from %s to %s, edited= %s\n", localPath, publishedPath, remotePath, tostring(edited)))
     			catalog:withWriteAccessDo(
     				'SetEdited',
     				function(context)
