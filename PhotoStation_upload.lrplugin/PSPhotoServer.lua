@@ -240,6 +240,15 @@ PHOTOSERVER_API[78] =  {
 	vid_codecs	 	= 	PHOTOSERVER_API[77].vid_codecs
 }
 
+PHOTOSERVER_API[79] =  {
+    name	        =   'Photos 1.9',
+    API 	        =   Photos,
+    capabilities    =   PHOTOSERVER_API[78].capabilities,
+    thumbs          =   PHOTOSERVER_API[78].thumbs,
+	vid_containers 	= 	PHOTOSERVER_API[78].vid_containers,
+	vid_codecs	 	= 	PHOTOSERVER_API[78].vid_codecs
+}
+
 ---------------------------------------------------------------------------------------------------------
 -- supports(h, metadataType)
 function PHOTOSERVER_API.supports (version, capabilityType)
