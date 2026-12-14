@@ -657,14 +657,14 @@ local function batchUploadMetadata(functionContext, deferredMetadataUploads, exp
 end
 
 --------------------------------------------------------------------------------
--- checkMoved(publishedCollection, exportContext, exportParams)
+-- checkMoved(functionContext, publishedCollection, exportContext, exportParams)
 -- check all photos in a collection locally, if moved
 -- all moved photos get status "to be re-published"
 -- return:
 -- 		nPhotos		- # of photos in collection
 --		nProcessed 	- # of photos checked
 --		nMoved		- # of photos found to be moved
-local function checkMoved(publishedCollection, exportContext, exportParams)
+local function checkMoved(functionContext, publishedCollection, exportContext, exportParams)
 	local catalog = LrApplication.activeCatalog()
 	local publishedPhotos = publishedCollection:getPublishedPhotos()
 	local nPhotos = #publishedPhotos
@@ -676,8 +676,8 @@ local function checkMoved(publishedCollection, exportContext, exportParams)
 			LrProgressScope(
 				{
 						
-						LOC( "$$$/PSUpload/Progress/CheckMoved=Checking ^1 photos", nPhotos ),
-						renderPortion = 1 / nPhotos,
+						title = LOC( "$$$/PSUpload/Progress/CheckMoved=Checking ^1 photos", nPhotos ),
+						functionContext = functionContext
 				}
 			)
 
@@ -800,15 +800,22 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 	publishMode = exportParams.publishMode
 	writeLogfile(2, "processRenderedPhotos(mode: " .. publishMode .. ").\n")
 
+	-- ====================================
 	-- if this is a Publish (not Export) process and publish mode does not require photo rendering, 
 	-- then skip the rendering process to speed up the process
+	-- ====================================
+
 	if string.find('Convert,CheckMoved,MovePhotos,CheckExisting,Metadata', publishMode, 1, true) then
-		for i, rendition in exportSession:renditions() do
+		for _, rendition in exportSession:renditions() do
 			rendition:skipRender()
 		end
 	end
 
 	local startTime = LrDate.currentTime()
+
+	-- ====================================
+	-- Publish Mode 'Convert': special handling via PSLrUtilities.convertCollection()
+	-- ====================================
 
 	if publishMode == "Convert" then
 		local nConverted
@@ -823,6 +830,11 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 		closeLogfile()
 		closeSession(exportParams)
 		return
+
+	-- ====================================
+	-- Publish Mode 'CheckMoved': special handling via checkMoved()
+	-- ====================================
+
 	elseif publishMode == "CheckMoved" then
 		local nMoved
 		local albumPath = PSLrUtilities.getCollectionUploadPath(publishedCollection)
@@ -830,7 +842,7 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 		if not (exportParams.copyTree or PSLrUtilities.isDynamicAlbumPath(albumPath)) then
 			message = LOC ("$$$/PSUpload/FinalMsg/CheckMoved/Error/NotNeeded=Photo StatLr (CheckMoved): Makes no sense on flat copy albums to check for moved pics.\n")
 		else
-			nPhotos, nProcessed, nMoved = checkMoved(publishedCollection, exportContext, exportParams)
+			nPhotos, nProcessed, nMoved = checkMoved(functionContext, publishedCollection, exportContext, exportParams)
 			timeUsed = 	LrDate.currentTime() - startTime
 			picPerSec = nProcessed / timeUsed
 			message = LOC("$$$/PSUpload/FinalMsg/CheckMoved=Checked ^1 of ^2 pics in ^3 seconds (^4 pics/sec). ^5 pics moved.\n",
@@ -842,16 +854,25 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 		return
 	end
 
+	-- ====================================
+	-- Publish Modes 'MovePhotos', 'CheckExisting', 'Metadata', 'Publish' and 'Export': 
+	-- they all operate on photos to be published/exported, so we can use the same code frame
+	-- ====================================
+
 	-- Get number of photos to be processed
 	nPhotos = exportSession:countRenditions()
 
-	-- Progress scope for rendering photos
-	local renderProgressScope = exportContext:configureProgress {
+	-- Progress Bar #1: the rendering process
+	local renderProgressScope = 
+			exportContext:configureProgress(
+				{
 					title = LOC( "$$$/PSUpload/Progress/Render=Rendering ^1 photos", nPhotos ),
-					renderPortion = 1 / (2 * nPhotos),
+					renderPortion = 1 / nPhotos,
 				}
+			)
+		
 
-	-- Progress scope for uploading photos: set progress title according to publish mode
+	-- Progress Bar #2: the uploading process: set title according to publish mode
 	local progressTitle
 	
 	if publishMode == 'MovePhotos' then
@@ -865,11 +886,11 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 		progressTitle = LOC( "$$$/PSUpload/Progress/Upload=Uploading ^1 photos to Photo Server", nPhotos )
 	end
 
-	local progressScope =
+	local uploadProgressScope =
 			LrProgressScope(
 				{
 					title = progressTitle,
-					renderPortion = 1 / nPhotos,
+					functionContext = functionContext,
 				}
 			)
 
@@ -894,7 +915,7 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 
 		-- Check for cancellation again after photo has been rendered.
 
-		if progressScope:isCanceled() then break end
+		if uploadProgressScope:isCanceled() then break end
 
 		if success then
 			local srcPhoto 			= rendition.photo
@@ -910,7 +931,7 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 			local dstDir
 			local dstFilename
 
-			progressScope:setCaption(srcFilename)
+			uploadProgressScope:setCaption(srcFilename)
 
 			nProcessed = nProcessed + 1
 
@@ -1161,11 +1182,11 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 			end
 
 			LrFileUtils.delete( pathOrMessage )
-			progressScope:setPortionComplete(nProcessed, nPhotos)
+			uploadProgressScope:setPortionComplete(nProcessed, nPhotos)
 		end
 	end
 
-	progressScope:done()
+	uploadProgressScope:done()
 
 	-- deferred metadata upload
 	if #deferredMetadataUploads > 0 then batchUploadMetadata(functionContext, deferredMetadataUploads, exportParams, failures) end
