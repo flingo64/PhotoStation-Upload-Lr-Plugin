@@ -691,7 +691,9 @@ local function pathIdCacheRemoveEntry(h, path, type)
             folderCache[parentFolder].subfolder[leafName] = nil
         end
     elseif type == 'item' then
-        folderCache[parentFolder].item[leafName] = nil
+		if folderCache[parentFolder].item then
+	        folderCache[parentFolder].item[leafName] = nil
+		end
     else
         writeLogfile(1, string.format("pathIdCacheRemoveEntry(user='%s', path='%s', '%s') --> invalid type!\n", userid, path, type))
 	end
