@@ -886,7 +886,7 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 	local skipPhoto = false 		-- continue flag
 
 	for _, rendition in exportContext:renditions{ progressScope = renderProgressScope,stopIfCanceled = true } do
-		local publishedPhotoId = rendition.publishedPhotoId		-- the remote photo path: required for publishing
+		local oldPublishedPhotoId = rendition.publishedPhotoId		-- the remote photo path: required for publishing
 
 		-- Wait for next photo to render.
 
@@ -915,7 +915,7 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 			nProcessed = nProcessed + 1
 
     		-- Cleanup plugin metadata for shared albums, if this is a new photo
-    		if publishedCollection and not publishedPhotoId then
+    		if publishedCollection and not oldPublishedPhotoId then
     			PSSharedAlbumMgmt.removePhotoPluginMetaLinkedSharedAlbumForCollection(srcPhoto, publishedCollection.localIdentifier)
     		end
 
@@ -949,7 +949,7 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 
 			-- generate a unique remote id for later modifications or deletions and for reference for metadata upload for videos
 			-- use the relative destination pathname, so we are able to identify moved pictures
-			local localPath, newPublishedPhotoId = PSLrUtilities.getPublishPath(srcPhoto, dstFilename, exportParams, dstRoot)
+			local _, newPublishedPhotoId = PSLrUtilities.getPublishPath(srcPhoto, dstFilename, exportParams, dstRoot)
 
 			-- Check if newPublishedPhotoId is empty, which indicates an error in generating the remote path due to mismatch in mirror base path
 			if newPublishedPhotoId == '' then
@@ -961,78 +961,86 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 			end
 
 			writeLogfile(3, string.format("Old publishedPhotoId: '%s', New publishedPhotoId: '%s'\n",
-											ifnil(publishedPhotoId, '<Nil>'), newPublishedPhotoId))
+											ifnil(oldPublishedPhotoId, '<Nil>'), newPublishedPhotoId))
 	
+			-- ====================================
 			-- Handle old published photo
+			-- ====================================
 			if not skipPhoto then
-				if publishMode == 'MovePhotos' then
-					if not publishedPhotoId then
-						writeLogfile(2, string.format('MovePhotos: Skipping "%s", was not yet published.\n', srcPhoto:getFormattedMetadata("fileName")))
-						skipPhoto = true
-					end
-
-				elseif string.find('Publish,Metadata,CheckExisting', publishMode, 1, true) then
-					-- if photo was moved ...
-					if ifnil(publishedPhotoId, newPublishedPhotoId) ~= newPublishedPhotoId then
+				if publishMode == 'Publish' then
+					-- if photo was already published to a different location ...
+					if oldPublishedPhotoId and oldPublishedPhotoId ~= newPublishedPhotoId then
 						-- remove photo at old location
-						if publishMode == 'Publish' then
-							if not exportParams.photoServer:deletePhoto(publishedPhotoId, srcPhoto:getRawMetadata('isVideo')) then
-								writeLogfile(1, 'Cannot delete remote photo at old path: ' .. publishedPhotoId .. ', check Photo Server permissions!\n')
-								table.insert( failures, srcPath )
-								rendition:uploadFailed(publishMode .. ": removal of photo at old target failed")
-								skipPhoto = true
-							else
-								-- note old remote album as possibly empty
-								albumsForCheckEmpty = PSUtilities.noteFolder(albumsForCheckEmpty, publishedPhotoId)
-							end
-						elseif publishMode == 'Metadata' then
-							writeLogfile(1, "Metadata Upload for '" .. publishedPhotoId .. "' - failed, photo must be uploaded to '" .. newPublishedPhotoId .."' at first!\n")
+						if not exportParams.photoServer:deletePhoto(oldPublishedPhotoId, srcPhoto:getRawMetadata('isVideo')) then
+							writeLogfile(1, 'Cannot delete remote photo at old path: ' .. oldPublishedPhotoId .. ', check Photo Server permissions!\n')
 							table.insert( failures, srcPath )
-							rendition:uploadFailed(publishMode .. ": metadata upload failed, photo not yet uploaded")
+							rendition:uploadFailed(publishMode .. ": removal of photo at old target failed")
 							skipPhoto = true
-						elseif publishMode == 'CheckExisting' then
-							writeLogfile(2, 'CheckExisting: Would delete remote photo at old path: ' .. publishedPhotoId .. '\n')
+						else
+							writeLogfile(3, 'Removed remote photo at old path: ' .. oldPublishedPhotoId .. '\n')
+							-- note old remote album as possibly empty
+							albumsForCheckEmpty = PSUtilities.noteFolder(albumsForCheckEmpty, oldPublishedPhotoId)
 						end
 					end
-					publishedPhotoId = newPublishedPhotoId
-					dstFilename = PSLrUtilities.leafName(publishedPhotoId)
+				elseif string.find('Metadata,CheckExisting', publishMode, 1, true) then
+					local failReason = nil
+
+					if not oldPublishedPhotoId then
+						failReason = "photo has not been uploaded before"
+					elseif oldPublishedPhotoId ~= newPublishedPhotoId then
+						failReason = "photo was uploaded before to a different location"
+					end
+
+					if failReason then
+						nNeedCopy = nNeedCopy + 1
+						writeLogfile(1,	string.format("%s: '%s' failed - %s%s!\n", publishMode, newPublishedPhotoId, failReason, iif(oldPublishedPhotoId, "('" .. oldPublishedPhotoId .. "')", '')))
+						table.insert( failures, srcPath )
+						rendition:uploadFailed(publishMode ..  ": " .. failReason)
+						skipPhoto = true
+					end
 				end
 			end
+			dstFilename = PSLrUtilities.leafName(newPublishedPhotoId)
 
+			-- ====================================
 			-- Handle new published photo
+			-- ====================================
 			if skipPhoto then
 				-- continue w/ next photo
 				skipPhoto = false
 			elseif publishMode == 'CheckExisting' then
 				-- check if photo already in Photo Server
-				local psPhoto, errorCode = exportParams.photoServer.Photo.new(exportParams.photoServer, publishedPhotoId,
+				local psPhoto, errorCode = exportParams.photoServer.Photo.new(exportParams.photoServer, newPublishedPhotoId,
 																		srcPhoto:getRawMetadata('isVideo'), 'photo', PHOTOSERVER_USE_CACHE)
 				if psPhoto then
-					writeLogfile(2, string.format('CheckExisting: No upload needed for "%s" to "%s" \n', srcPhoto:getRawMetadata('path'), publishedPhotoId))
-					ackRendition(rendition, publishedPhotoId, publishedCollection.localIdentifier)
+					writeLogfile(2, string.format('CheckExisting: No upload needed for "%s" to "%s" \n', srcPath, newPublishedPhotoId))
+					ackRendition(rendition, newPublishedPhotoId, publishedCollection.localIdentifier)
 					nNotCopied = nNotCopied + 1
-					PSSharedAlbumMgmt.noteSharedAlbumUpdates(sharedAlbumUpdates, sharedPhotoUpdates, srcPhoto, publishedPhotoId, publishedCollection.localIdentifier, exportParams, publishedCollection:getService():getName())
+					PSSharedAlbumMgmt.noteSharedAlbumUpdates(sharedAlbumUpdates, sharedPhotoUpdates, srcPhoto, newPublishedPhotoId, publishedCollection.localIdentifier, exportParams, publishedCollection:getService():getName())
 				else -- error
 					nNeedCopy = nNeedCopy + 1
 					table.insert( failures, srcPath )
 					rendition:uploadFailed(publishMode .. ": photo does not exist on Photo Server")
 					writeLogfile(2, string.format("CheckExisting: Upload required for '%s' to '%s' (%s)\n",
-												srcPhoto:getRawMetadata('path'), newPublishedPhotoId, exportParams.photoServer.getErrorMsg(errorCode)))
+												srcPath, newPublishedPhotoId, exportParams.photoServer.getErrorMsg(errorCode)))
 				end
 			elseif publishMode == 'MovePhotos' then
-				if PSLrUtilities.leafName(publishedPhotoId) ~= PSLrUtilities.leafName(newPublishedPhotoId) then
-						writeLogfile(1, 'MovePhotos: Cannot move renamed photo from "' .. publishedPhotoId .. '" to "' .. newPublishedPhotoId .. '"!\n')
+				if not oldPublishedPhotoId then
+					writeLogfile(2, string.format('MovePhotos: Skipping "%s", was not yet published.\n', srcPhoto:getFormattedMetadata("fileName")))
+					skipPhoto = true
+				elseif PSLrUtilities.leafName(oldPublishedPhotoId) ~= PSLrUtilities.leafName(newPublishedPhotoId) then
+						writeLogfile(2, 'MovePhotos: Cannot move renamed photo from "' .. oldPublishedPhotoId .. '" to "' .. newPublishedPhotoId .. '"!\n')
 						skipPhoto = true
 
 				-- if photo was moved locally ...
-				elseif publishedPhotoId ~= newPublishedPhotoId then
+				elseif oldPublishedPhotoId ~= newPublishedPhotoId then
 					-- move photo within Photo Server
 					local dstDir
 
      				-- check if target Album (dstRoot) should be created
     				if exportParams.createDstRoot and dstRoot ~= ''
     				and	not exportParams.photoServer:createTree('./' .. dstRoot,  ".", "", dirsCreated) then
-						writeLogfile(1, 'MovePhotos: Cannot create album to move remote photo from "' .. publishedPhotoId .. '" to "' .. newPublishedPhotoId .. '"!\n')
+						writeLogfile(1, 'MovePhotos: Cannot create album to move remote photo from "' .. oldPublishedPhotoId .. '" to "' .. newPublishedPhotoId .. '"!\n')
 						skipPhoto = true
     				elseif not exportParams.copyTree then
     					if not dstRoot or dstRoot == '' then
@@ -1046,12 +1054,12 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
     				end
 
 					if not dstDir
-					or not exportParams.photoServer:movePhoto(publishedPhotoId, dstDir, srcPhoto:getRawMetadata('isVideo')) then
-						writeLogfile(1, "MovePhotos: Move photo from '" .. publishedPhotoId .. "' to '" .. newPublishedPhotoId .. "' failed!\n")
+					or not exportParams.photoServer:movePhoto(oldPublishedPhotoId, dstDir, srcPhoto:getRawMetadata('isVideo')) then
+						writeLogfile(1, "MovePhotos: Move photo from '" .. oldPublishedPhotoId .. "' to '" .. newPublishedPhotoId .. "' failed!\n")
 						skipPhoto = true
 					else
-						writeLogfile(2, "MovePhotos: Move photo from '" .. publishedPhotoId .. "' to '" .. newPublishedPhotoId .. "' done.\n")
-						albumsForCheckEmpty = PSUtilities.noteFolder(albumsForCheckEmpty, publishedPhotoId)
+						writeLogfile(2, "MovePhotos: Move photo from '" .. oldPublishedPhotoId .. "' to '" .. newPublishedPhotoId .. "' done.\n")
+						albumsForCheckEmpty = PSUtilities.noteFolder(albumsForCheckEmpty, oldPublishedPhotoId)
 					end
 				else
 						writeLogfile(2, "MovePhotos: No need to move photo '"  .. newPublishedPhotoId .. "'\n")
@@ -1066,7 +1074,7 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 			elseif string.find('Export,Publish,Metadata', publishMode, 1, true) then
 
 				if publishMode == 'Metadata' then
-					dstDir = string.match(publishedPhotoId , '(.*)/[^/]+')
+					dstDir = string.match(newPublishedPhotoId , '(.*)/[^/]+')
 				else
     				-- normal publish or export process
     				-- check if target Album (dstRoot) should be created
@@ -1107,36 +1115,36 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 				end
 
 				if (publishMode == 'Metadata'
-					and (	not	uploadMetadata(srcPhoto, vinfo, publishedPhotoId, exportParams)
-						 or not ackRendition(rendition, publishedPhotoId, publishedCollection.localIdentifier))
+					and (	not	uploadMetadata(srcPhoto, vinfo, newPublishedPhotoId, exportParams)
+						 or not ackRendition(rendition, newPublishedPhotoId, publishedCollection.localIdentifier))
 					)
 				or (string.find('Export,Publish', publishMode, 1, true) and srcPhoto:getRawMetadata("isVideo")
 					and	(	not vinfo or
 							not uploadVideo(pathOrMessage, srcPhoto, dstDir, dstFilename, exportParams, vinfo)
 						-- upload of metadata to recently uploaded videos must wait until PS has registered it
 						-- this may take some seconds (approx. 15s), so note the video here and defer metadata upload to a second run
-						 or (not publishedCollection and not noteForDeferredMetadataUpload(deferredMetadataUploads, rendition, publishedPhotoId, vinfo, nil))
-						 or (    publishedCollection and not noteForDeferredMetadataUpload(deferredMetadataUploads, rendition, publishedPhotoId, vinfo, publishedCollection.localIdentifier))
+						 or (not publishedCollection and not noteForDeferredMetadataUpload(deferredMetadataUploads, rendition, newPublishedPhotoId, vinfo, nil))
+						 or (    publishedCollection and not noteForDeferredMetadataUpload(deferredMetadataUploads, rendition, newPublishedPhotoId, vinfo, publishedCollection.localIdentifier))
 						)
 					)
 				or (string.find('Export,Publish', publishMode, 1, true) and not srcPhoto:getRawMetadata("isVideo")
 					and (
 							 not	uploadPhoto(pathOrMessage, srcPhoto, dstDir, dstFilename, exportParams)
 						 -- (not exportParams.xlatLocationTags and not publishedCollection) --> OK, no more actions required
-						 or (not exportParams.xlatLocationTags and     publishedCollection and not ackRendition(rendition, publishedPhotoId, publishedCollection.localIdentifier))
-						 or (	 exportParams.xlatLocationTags and not publishedCollection and not noteForDeferredMetadataUpload(deferredMetadataUploads, rendition, publishedPhotoId, nil, nil))
-						 or (	 exportParams.xlatLocationTags and     publishedCollection and not noteForDeferredMetadataUpload(deferredMetadataUploads, rendition, publishedPhotoId, nil, publishedCollection.localIdentifier))
+						 or (not exportParams.xlatLocationTags and     publishedCollection and not ackRendition(rendition, newPublishedPhotoId, publishedCollection.localIdentifier))
+						 or (	 exportParams.xlatLocationTags and not publishedCollection and not noteForDeferredMetadataUpload(deferredMetadataUploads, rendition, newPublishedPhotoId, nil, nil))
+						 or (	 exportParams.xlatLocationTags and     publishedCollection and not noteForDeferredMetadataUpload(deferredMetadataUploads, rendition, newPublishedPhotoId, nil, publishedCollection.localIdentifier))
 						)
 					)
 				then
-					if string.find('Export,Publish', publishMode, 1, true) then	writeLogfile(1, "Upload of '" .. srcPhoto:getRawMetadata('path') .. "' to '" .. PSLrUtilities.child(dstDir, dstFilename) .. "' failed!\n") end
+					if string.find('Export,Publish', publishMode, 1, true) then	writeLogfile(1, "Upload of '" .. srcPath .. "' to '" .. PSLrUtilities.child(dstDir, dstFilename) .. "' failed!\n") end
 					table.insert( failures, srcPath )
 					rendition:uploadFailed(publishMode .. ": upload failed")
 				else
 					if publishedCollection then
-						PSSharedAlbumMgmt.noteSharedAlbumUpdates(sharedAlbumUpdates, sharedPhotoUpdates, srcPhoto, publishedPhotoId, publishedCollection.localIdentifier, exportParams, publishedCollection:getService():getName())
+						PSSharedAlbumMgmt.noteSharedAlbumUpdates(sharedAlbumUpdates, sharedPhotoUpdates, srcPhoto, newPublishedPhotoId, publishedCollection.localIdentifier, exportParams, publishedCollection:getService():getName())
 					end
-					if string.find('Export,Publish', publishMode, 1, true) then writeLogfile(2, "Upload of '" .. srcPhoto:getRawMetadata('path') .. "' to '" .. PSLrUtilities.child(dstDir, dstFilename) .. "' done.\n") end
+					if string.find('Export,Publish', publishMode, 1, true) then writeLogfile(2, "Upload of '" .. srcPath .. "' to '" .. PSLrUtilities.child(dstDir, dstFilename) .. "' done.\n") end
 				end
 			end
 
