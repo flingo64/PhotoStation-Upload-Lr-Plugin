@@ -223,6 +223,7 @@
 "$$$/PSUpload/Progress/GetRatingsFromPublishedCollection/PleaseTranslate=Downloading ratings/metadata for ^1 photos in collection ^[^2^]"
 "$$$/PSUpload/Progress/Metadata/PleaseTranslate=Updating metadata of ^1 photos on Photo Server"
 "$$$/PSUpload/Progress/Move/PleaseTranslate=Moving ^1 photos on Photo Server"
+"$$$/PSUpload/Progress/Render/PleaseTranslate=Rendering ^1 photos"
 "$$$/PSUpload/Progress/UpdateSharedAlbums/PleaseTranslate=Updating ^1 shared albums with ^2 photos"
 "$$$/PSUpload/Progress/Upload=^1 사진 Photo Station으로 업로드"
 "$$$/PSUpload/Progress/UploadVideoMeta2/PleaseTranslate=Updating metadata of ^1 videos on Photo Server"

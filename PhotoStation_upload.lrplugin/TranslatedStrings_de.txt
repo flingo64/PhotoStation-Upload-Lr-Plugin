@@ -222,6 +222,7 @@
 "$$$/PSUpload/Progress/GetRatingsFromPublishedCollection=Lade Metadaten und Bewertungen für ^1 Fotos in Sammlung ^[^2^] herunter"
 "$$$/PSUpload/Progress/Metadata=Aktualisiere Metadaten von ^1 Fotos auf dem Photo Server"
 "$$$/PSUpload/Progress/Move=Verschiebe ^1 Fotos auf dem Photo Server"
+"$$$/PSUpload/Progress/Render=Entwickle ^1 Fotos"
 "$$$/PSUpload/Progress/UpdateSharedAlbums=Aktualisiere ^1 Gemeinsame(s) Album/Alben mit ^2 Fotos"
 "$$$/PSUpload/Progress/Upload=Lade ^1 Fotos zum Photo Server hoch"
 "$$$/PSUpload/Progress/UploadVideoMeta2=Aktualisiere Metadaten von ^1 Videos auf dem Photo Server"

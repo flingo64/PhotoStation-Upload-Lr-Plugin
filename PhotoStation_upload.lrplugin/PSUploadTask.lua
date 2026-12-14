@@ -671,7 +671,7 @@ local function checkMoved(publishedCollection, exportContext, exportParams)
 	local nProcessed = 0
 	local nMoved = 0
 
-	-- Set progress title.
+	-- Progress scope for check moved photos
 	local progressScope =
 			LrProgressScope(
 				{
@@ -842,10 +842,16 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 		return
 	end
 
-	-- Set progress title.
+	-- Get number of photos to be processed
 	nPhotos = exportSession:countRenditions()
 
-	-- set progress title according to publish mode
+	-- Progress scope for rendering photos
+	local renderProgressScope = exportContext:configureProgress {
+					title = LOC( "$$$/PSUpload/Progress/Render=Rendering ^1 photos", nPhotos ),
+					renderPortion = 1 / (2 * nPhotos),
+				}
+
+	-- Progress scope for uploading photos: set progress title according to publish mode
 	local progressTitle
 	
 	if publishMode == 'MovePhotos' then
@@ -862,7 +868,8 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 	local progressScope =
 			LrProgressScope(
 				{
-					title = progressTitle
+					title = progressTitle,
+					renderPortion = 1 / nPhotos,
 				}
 			)
 
@@ -878,7 +885,7 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 	local albumsForCheckEmpty				-- Album that might be empty after photos being moved to another target album
 	local skipPhoto = false 		-- continue flag
 
-	for _, rendition in exportContext:renditions{ stopIfCanceled = true } do
+	for _, rendition in exportContext:renditions{ progressScope = renderProgressScope,stopIfCanceled = true } do
 		local publishedPhotoId = rendition.publishedPhotoId		-- the remote photo path: required for publishing
 
 		-- Wait for next photo to render.
