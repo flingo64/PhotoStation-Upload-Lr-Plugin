@@ -768,8 +768,8 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 	local message
 	local nPhotos
 	local nProcessed = 0
-	local nNotCopied = 0 	-- Publish / CheckExisting: num of pics not copied
-	local nNeedCopy = 0 	-- Publish / CheckExisting: num of pics that need to be copied
+	local nFound = 0 		-- Publish / CheckExisting: num of pics not copied
+	local nNotFound = 0 	-- Publish / CheckExisting: num of pics that need to be copied
 	local nMoved = 0 		-- Publish / MovePhotos: num of pics that were moved	
 	local timeUsed
 	local timePerPic, picPerSec
@@ -992,7 +992,7 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 					end
 
 					if failReason then
-						nNeedCopy = nNeedCopy + 1
+						nNotFound = nNotFound + 1
 						writeLogfile(1,	string.format("%s: '%s' failed - %s%s!\n", publishMode, newPublishedPhotoId, failReason, iif(oldPublishedPhotoId, "('" .. oldPublishedPhotoId .. "')", '')))
 						table.insert( failures, srcPath )
 						rendition:uploadFailed(publishMode ..  ": " .. failReason)
@@ -1008,6 +1008,8 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 			if skipPhoto then
 				-- continue w/ next photo
 				skipPhoto = false
+
+			-----------------------------------
 			elseif publishMode == 'CheckExisting' then
 				-- check if photo already in Photo Server
 				local psPhoto, errorCode = exportParams.photoServer.Photo.new(exportParams.photoServer, newPublishedPhotoId,
@@ -1015,15 +1017,17 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 				if psPhoto then
 					writeLogfile(2, string.format('CheckExisting: No upload needed for "%s" to "%s" \n', srcPath, newPublishedPhotoId))
 					ackRendition(rendition, newPublishedPhotoId, publishedCollection.localIdentifier)
-					nNotCopied = nNotCopied + 1
+					nFound = nFound + 1
 					PSSharedAlbumMgmt.noteSharedAlbumUpdates(sharedAlbumUpdates, sharedPhotoUpdates, srcPhoto, newPublishedPhotoId, publishedCollection.localIdentifier, exportParams, publishedCollection:getService():getName())
 				else -- error
-					nNeedCopy = nNeedCopy + 1
+					nNotFound = nNotFound + 1
 					table.insert( failures, srcPath )
 					rendition:uploadFailed(publishMode .. ": photo does not exist on Photo Server")
 					writeLogfile(2, string.format("CheckExisting: Upload required for '%s' to '%s' (%s)\n",
 												srcPath, newPublishedPhotoId, exportParams.photoServer.getErrorMsg(errorCode)))
 				end
+
+			-----------------------------------
 			elseif publishMode == 'MovePhotos' then
 				if not oldPublishedPhotoId then
 					writeLogfile(2, string.format('MovePhotos: Skipping "%s", was not yet published.\n', srcPhoto:getFormattedMetadata("fileName")))
@@ -1071,6 +1075,8 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 					ackRendition(rendition, newPublishedPhotoId, publishedCollection.localIdentifier)
 					nMoved = nMoved + 1
 				end
+
+			-----------------------------------
 			elseif string.find('Export,Publish,Metadata', publishMode, 1, true) then
 
 				if publishMode == 'Metadata' then
@@ -1191,7 +1197,7 @@ function PSUploadTask.processRenderedPhotos( functionContext, exportContext )
 	else
 		if publishMode == 'CheckExisting' then
 			message = LOC ("$$$/PSUpload/FinalMsg/CheckExist=Checked ^1 of ^2 files in ^3 seconds (^4 pics/sec). ^5 already there, ^6 need export.",
-											nProcessed, nPhotos, string.format("%.1f", timeUsed + 0.5), string.format("%.1f", picPerSec), nNotCopied, nNeedCopy)
+											nProcessed, nPhotos, string.format("%.1f", timeUsed + 0.5), string.format("%.1f", picPerSec), nFound, nNotFound)
 		elseif publishMode == 'Metadata' then
 			message = LOC ("$$$/PSUpload/FinalMsg/Metadata=Uploaded metadata for ^1 of ^2 files in ^3 seconds (^4 secs/pic).",
 											nProcessed, nPhotos, string.format("%.1f", timeUsed + 0.5), string.format("%.1f", timePerPic))
