@@ -1,6 +1,24 @@
 Photo StatLr Changelog
 ======================
 
+Version 7.5.4
+-------------
+### Bugfixes:
+- All:
+  - Fixed an exception when a Published Collection with mirror mode includes photos which are not below the mirror base path.
+- Photos:
+	- Fixed an exception when an item to be deleted was not found in the path cache
+
+### Changes:
+- Added Lightroom 16.0 to list of supported environments (no code changes required)
+- Added 'Photos 1.9' as Photo Server version to Export/Publish Service dialog 
+- Show two separate progress bars during Export/Publish: 
+  1) Rendering process and
+  2) Upload process
+- More descriptive titles for progress bars and 'Failed Exports' message box
+- Logging: changed debug level and text of some log messages for better readability
+- Code deduplication for publish mode 'MovePhotos'
+
 Version 7.5.3
 -------------
 ### Bugfixes:
