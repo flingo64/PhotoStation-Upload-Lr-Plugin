@@ -21,7 +21,7 @@ Following is the list of metadata placeholders, not showing the above mentioned 
 where __\<format\>__ is a date-time format string that may contain the following special strings representing various date elements:<br>
 __%B, %b, %m, %d, %e, %j, %y, %Y, %H, %1H, %I, %1I, %M, %S, %p, %P, %%__<br><br>
 This placeholder will be substituted by the specified date elements of the capture date (DateTimeOriginal) of the processed photo/video.<br>
-For a detailed description of the special formating strings, please refer to the documentation of the<br>
+For a detailed description of the special formatting strings, please refer to the documentation of the<br>
 __[Lightroom SDK 6](http://www.adobe.com/devnet/photoshoplightroom/sdk/eula_lr6.html): LrDate.timeToUserFormat()__ ((c) by Adobe Systems Incorporated).<br>
 
 * __{Path:\<level\>}__<br>
@@ -92,7 +92,7 @@ Due to a bug (as of Aug. 2017) in the Photo Station Upload API (error when uploa
 * Target Album: __{LrCC:path ^ByYear/(.+/.+)}__<br>If photo is member of collections: 'ByYear/2015/12'<br>--\> Upload to Album: '2015/12'<br>
 * Target Album: __{LrPC:path}__<br>If photo is member of published collections: 'ByYear/2015'<br>--\> Upload to Album: 'ByYear/2015'<br>
 * Rename To: __{LrFM:fileName (.+)%.%w+}-{LrFM:folderName}__<br>If original photo path is: c:\users\martin\pictures\2015\12\Xmas\BlackWhite\img0815.jpg <br>--\> Renamed Photo: 'img0815-BlackWhite.jpg'<br>
-* Rename To: __{Date %Y%m%d-%H%M}-{LrFM:cameraModel}-{LrFM:fileName .*\[^%d\](%d+)%.%w+}__<br>If  photo was captured 2015/07/06 17:15:00, camera: Canon EOS 6D, orignal filename: img0815.jpg<br>--\> Renamed Photo: '20150706-1715-Canon EOS 6D-0815.jpg'<br>
+* Rename To: __{Date %Y%m%d-%H%M}-{LrFM:cameraModel}-{LrFM:fileName .*\[^%d\](%d+)%.%w+}__<br>If  photo was captured 2015/07/06 17:15:00, camera: Canon EOS 6D, original filename: img0815.jpg<br>--\> Renamed Photo: '20150706-1715-Canon EOS 6D-0815.jpg'<br>
 * Rename To: __{LrFM:fileName (.+)%.%w+}-{LrRM:uuid}__<br>This will append the Lr unique identifier of the photo to the filename. E.g. if filename is 'img_001.jpg' and photo uuid is '5384E52C-F5CB-40C4-8EBA-171F66990210'<br>--\> Renamed Photo: 'img_001-5384E52C-F5CB-40C4-8EBA-171F66990210.jpg'<br>
 * Rename To: __{LrFM:fileName (.+)%.%w+}{LrRM:stackPositionInFolder ^1([^%d]*)$|?}__<br>This will prevent any photo burried in a stack from being uploaded (photo stays in state 'New photo to Publish'). <br>
 

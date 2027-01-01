@@ -71,9 +71,9 @@ This plugin supports Synology Photo Station and Synology Photos. Some of the plu
 
 ## Export vs. Publish Service - general remarks
 Exporting in Lightroom is a simple one-time processe: you define the photos to export by selecting the photos or folders to export in library view and then choose "Export". 
-Lightroom does not keep track of exports, thus if you want to re-export changed or added photos or remove deleted photos form the target (e.g. a Photo Station album) later, you will have to keep track yourself for those changes, addtions or deletions.
+Lightroom does not keep track of exports, thus if you want to re-export changed or added photos or remove deleted photos form the target (e.g. a Photo Station album) later, you will have to keep track yourself for those changes, additions or deletions.
 
-Publishing in Lightroom on the other hand is meant for synchonizing local photo collections with a remote target (e.g. a Photo Station album). To publish a photo collection you have to do two things:
+Publishing in Lightroom on the other hand is meant for synchronizing local photo collections with a remote target (e.g. a Photo Station album). To publish a photo collection you have to do two things:
 
 - define the settings for the Publish Service
 - define the Published Collection and the settings for that Published Collection
@@ -82,7 +82,7 @@ As soon as you've done this, Lightroom will keep track of which photo from the c
 Besides that basic functions, some publish services can also re-import certain infos such as tags, comments or ratings back from the publish target.
 
 ## Export vs. Publish Service - Photo StatLr
-The main functionality of Photo StatLr is basicly the same in Export and in Publish mode: uploading pictures/videos to a Synology Photo Station. 
+The main functionality of Photo StatLr is basically the same in Export and in Publish mode: uploading pictures/videos to a Synology Photo Station. 
 On top of this the Publish mode also implements the basic publishing function, so that Lr can keep track of added, modified and deleted photos/videos.<br>
 As of V5.0.0 Photo StatLr also supports downloading of certain metadata, so that changes to photos in Photo Station can be synched back to Lightroom. 
 
@@ -103,7 +103,7 @@ The Export dialog includes settings for:
             	- `<IP-Address_or_Hostname>:<alternative_port>` for access via an alternative port as defined in DSM->Control Panel->Login Portal->Applications or
             	- `<IP-Address_or_Hostname>/<alternative_path>` for access via an alternative path as defined in DSM->Control Panel->Login Portal->Applications or
             	- `<IP-Address_or_Hostname>:<port>/<path>` for access via an alternative path on a non-standard port
-            	- `<IP-Address_or_Hostname>:<port>/?launchApp=SYNO.Foto.AppInstance#` for acces via launchApp path on non-standard ports
+            	- `<IP-Address_or_Hostname>:<port>/?launchApp=SYNO.Foto.AppInstance#` for access via launchApp path on non-standard ports
     	- Timeout
 	- Photo Area: 
     	- 'Shared Space'/'Std Photo Station' or 
@@ -126,7 +126,7 @@ The Publish Service dialog on the other hand includes settings for:
 The Album settings ( b) ) are not stored within the Publish settings but within the Published Collections settings. Therefore, you don't need to define a different Publish Service for each Published Collection you want to publish. In most cases you will only have one Publish Service definition and a bunch of Published Collections below it. An additional Publish Service definition is only required, if you want to upload to a different Photo Station or if you want to use different upload quality settings.<br>
 ![](Screenshots-Windows/11-Publish-Collection.jpg)
 
-## Export Funtionality
+## Export Functionality
 - Upload to the __Standard Photo Station__ or to a __Personal Photo Station__ (in Photos: __Shared Space__ or __Personal Space__)<br>
 (make sure the Personal Photo Station feature is enabled for the given Personal Station owner)
 - Definition of a __secondary server address__<br>
@@ -164,7 +164,7 @@ This eases the consistent definition of the Export/Publish settings for both acc
 	  - {LrCC:path ^Yearly Collections}
 	  - {LrCC:name}
 	  - {LrPC:name}<br>
-  To learn more about the use of metadata placeholders and how they work, take a look at the [Metadata Placeholdes FAQ](Documentation/03-Publish%20and%20Export-How%20to%20use%20metadata%20placeholders%20in%20Target%20Album%20or%20Rename%20Photos%20To%20definitions.md) 
+  To learn more about the use of metadata placeholders and how they work, take a look at the [Metadata Placeholders FAQ](Documentation/03-Publish%20and%20Export-How%20to%20use%20metadata%20placeholders%20in%20Target%20Album%20or%20Rename%20Photos%20To%20definitions.md) 
 
 - __Rename photos__ in target album using __metadata placehoders__:<br>
      Rename photos to a unique naming schema in the target album 
